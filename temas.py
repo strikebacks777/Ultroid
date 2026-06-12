@@ -95,7 +95,7 @@ async def main():
     else:
         DESTINO_TOPIC = analizar_y_scrapear_enlace(tema_raw, es_tema=True)
 
-    async with Client("sesion_pyrogram", api_id=API_ID, api_hash=API_HASH) as app:
+    async with Client("sesion_pyrogram", api_id=API_ID, api_hash=API_HASH, sleep_threshold=60) as app:
         print("\n🔗 Conectado. Scrapeando información y vinculando sesiones...")
 
         origen_entidad = None
@@ -190,6 +190,11 @@ async def main():
                 mensajes_tema.reverse()
                 print(f"📥 {len(mensajes_tema)} mensajes detectados en este tema. Validando duplicados...")
 
+                if not mensajes_tema:
+                    print("⏩ Tema vacío o sin mensajes procesables. Continuando...")
+                    await asyncio.sleep(2)
+                    continue
+
                 for message in mensajes_tema:
                     # 🛂 VERIFICACIÓN DEL HISTORIAL JSON
                     if message.id in historial[chat_origen_id_str]:
@@ -237,6 +242,9 @@ async def main():
                             print(f"❌ Error al copiar mensaje {message.id}: {e}")
                             await asyncio.sleep(2)
                             break
+
+                print(f"✅ Tema '{topic.title}' finalizado. Pausa de cortesía...")
+                await asyncio.sleep(5)
 
         # CASO 2: Fallback general lineal
         else:
