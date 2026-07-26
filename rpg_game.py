@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-RPG Low-Poly Civilization Game
+RPG Low-Poly Civilization Game - 0 A.D. Inspired Edition
 Created by Jules.
 Un juego RPG completo en Python con Tkinter que combina combate, exploración,
 construcción de civilización, cría de animales, profesiones y economía.
+Permite control del personaje en mapa mediante WASD/Flechas, selección con mouse,
+y gráficos detallados de inspiración clásica/antigua de 0 A.D.
 """
 
 import sys
@@ -20,17 +22,17 @@ CLASSES_INFO = {
     "Guerrero": {
         "hp": 120, "mp": 30, "str": 15, "agi": 8, "int": 5,
         "skills": ["Golpe de Escudo", "Ira del Dragón"],
-        "desc": "Fuerte y resistente. Especialista en combate físico y defensa pesada."
+        "desc": "Fuerte y resistente. Especialista en combate físico y defensa pesada. Inspirado en Hoplitas."
     },
     "Mago": {
         "hp": 80, "mp": 100, "str": 5, "agi": 8, "int": 18,
         "skills": ["Bola de Fuego", "Curación Arcana"],
-        "desc": "Dominador de los elementos. Gran poder destructivo y magia curativa."
+        "desc": "Dominador de los elementos. Gran poder destructivo y magia curativa. Sacerdote Místico."
     },
     "Ladrón": {
         "hp": 95, "mp": 50, "str": 9, "agi": 18, "int": 8,
         "skills": ["Puñalada Rápida", "Humo de Evasión"],
-        "desc": "Ágil y astuto. Alta probabilidad de crítico, evasión y oro adicional."
+        "desc": "Ágil y astuto. Alta probabilidad de crítico, evasión y oro adicional. Hostigador Ágil."
     }
 }
 
@@ -62,10 +64,10 @@ REALMS_INFO = {
 }
 
 BUILDINGS_TYPES = {
-    "Casa": {"wood": 40, "stone": 20, "gold": 100, "desc": "Incrementa la población y genera Oro pasivo (+10 / turno)."},
-    "Granja": {"wood": 30, "stone": 15, "gold": 80, "desc": "Permite cultivar Trigo para alimentar animales y ganar Comida."},
-    "Corral": {"wood": 50, "stone": 25, "gold": 120, "desc": "Espacio para criar animales (Gallinas, Ovejas, Vacas, Cerdos)."},
-    "Taller": {"wood": 60, "stone": 40, "gold": 150, "desc": "Produce Materiales avanzados (+2 / turno) para mejoras."}
+    "Casa": {"wood": 40, "stone": 20, "gold": 100, "desc": "Casa de estilo romano. Incrementa la población y genera Oro pasivo (+10 / turno)."},
+    "Granja": {"wood": 30, "stone": 15, "gold": 80, "desc": "Campos de cultivo con espantapájaros. Permite cultivar Trigo para comida."},
+    "Corral": {"wood": 50, "stone": 25, "gold": 120, "desc": "Corral de piedra y postes de madera para criar animales diversos."},
+    "Taller": {"wood": 60, "stone": 40, "gold": 150, "desc": "Forja antigua con yunque y chimenea. Produce Materiales (+2 / turno)."}
 }
 
 ANIMAL_TYPES = {
@@ -97,6 +99,10 @@ class Character:
         self.xp_to_next = 100
         self.stat_points = 0
 
+        # Continuous map position (starts at grid cell (0,0) center)
+        self.px = 37.5
+        self.py = 37.5
+
         # Class attributes
         info = CLASSES_INFO[char_class]
         self.max_hp = info["hp"]
@@ -114,7 +120,7 @@ class Character:
         self.food = 30
         self.materials = 15
 
-        # Inventory: Item name -> count
+        # Inventory
         self.inventory = {
             "Poción de Vida": 3,
             "Poción de Maná": 2,
@@ -122,7 +128,7 @@ class Character:
             "Hierbas": 5,
         }
 
-        # Job levels and XP
+        # Jobs
         self.jobs = {
             "Minero": {"level": 1, "xp": 0, "xp_needed": 100},
             "Alquimista": {"level": 1, "xp": 0, "xp_needed": 100},
@@ -138,7 +144,6 @@ class Character:
             self.level += 1
             self.xp_to_next = int(self.xp_to_next * 1.5)
             self.stat_points += 3
-            # Boost stats on level up
             self.max_hp += 15
             self.hp = self.max_hp
             self.max_mp += 10
@@ -192,11 +197,11 @@ class Building:
 
 class Animal:
     def __init__(self, species, color, feed_cost, product, gain):
-        self.species = species  # 'Gallina', 'Oveja', 'Vaca', 'Cerdo'
+        self.species = species
         self.color = color
-        self.hunger = 50  # 0 to 100. Over 80 = starving, < 20 = well fed.
-        self.happiness = 50  # 0 to 100
-        self.growth = 0  # 0 to 100 (ready to breed / produce)
+        self.hunger = 50
+        self.happiness = 50
+        self.growth = 0
         self.feed_cost = feed_cost
         self.product = product
         self.gain = gain
@@ -206,9 +211,9 @@ class Animal:
 class GameEngine:
     def __init__(self):
         self.player = None
-        self.buildings = []  # List of Building objects
-        self.animals = []    # List of Animal objects
-        self.logs = ["¡Bienvenido a tu nueva aventura low-poly!"]
+        self.buildings = []
+        self.animals = []
+        self.logs = ["¡Bienvenido a tu nuevo reino! Controla tu personaje con WASD y el ratón."]
         self.turn = 1
 
     def log(self, text):
@@ -218,31 +223,31 @@ class GameEngine:
 
     def create_character(self, name, char_class):
         self.player = Character(name, char_class)
-        self.log(f"Héroe {name} ({char_class}) creado exitosamente.")
+        self.log(f"Héroe {name} ({char_class}) reclutado de las legiones.")
 
 
 class GameGUI:
     def __init__(self, root):
         self.root = root
-        self.root.title("RPG Low-Poly Civilization & Adventure")
-        self.root.geometry("1100x750")
-        self.root.minsize(1000, 700)
+        self.root.title("0 A.D. Civilization RPG")
+        self.root.geometry("1120x760")
+        self.root.minsize(1050, 710)
 
         self.engine = GameEngine()
 
-        # Dark Theme Styling
-        self.bg_color = "#121214"
-        self.card_color = "#1a1a1e"
-        self.accent_color = "#6366f1"
-        self.text_color = "#f8fafc"
-        self.secondary_text = "#94a3b8"
-        self.success_color = "#10b981"
-        self.danger_color = "#ef4444"
-        self.gold_color = "#f59e0b"
+        # RTS 0 A.D. Earthy Palette Dark Theme
+        self.bg_color = "#12110f"        # Near black, volcanic ash
+        self.card_color = "#1e1b18"      # Earthy clay/wood dark brown
+        self.accent_color = "#d97706"    # Imperial Roman Gold/Bronze
+        self.text_color = "#f4f4f5"      # Stone white
+        self.secondary_text = "#a1a1aa"  # Cool iron grey
+        self.success_color = "#15803d"   # Forest laurel green
+        self.danger_color = "#b91c1c"    # Roman centurion crimson
+        self.gold_color = "#eab308"      # Bright brass gold
 
         self.root.configure(bg=self.bg_color)
 
-        # Apply TTK Theme Styling
+        # Apply Custom Styles
         self.style = ttk.Style()
         self.style.theme_use("clam")
 
@@ -262,17 +267,18 @@ class GameGUI:
 
         self.style.configure("TButton", background=self.accent_color, foreground="#ffffff", borderwidth=0,
                              font=(FONT_FAMILY, 10, "bold"), padding=[10, 5])
-        self.style.map("TButton", background=[("active", "#4f46e5"), ("disabled", "#334155")])
+        self.style.map("TButton", background=[("active", "#b45309"), ("disabled", "#2d2a26")])
 
-        self.style.configure("Accent.TButton", background=self.accent_color, foreground="#ffffff")
         self.style.configure("Success.TButton", background=self.success_color, foreground="#ffffff")
-        self.style.map("Success.TButton", background=[("active", "#059669")])
+        self.style.map("Success.TButton", background=[("active", "#166534")])
         self.style.configure("Danger.TButton", background=self.danger_color, foreground="#ffffff")
-        self.style.map("Danger.TButton", background=[("active", "#dc2626")])
-        self.style.configure("Gold.TButton", background=self.gold_color, foreground="#ffffff")
-        self.style.map("Gold.TButton", background=[("active", "#d97706")])
+        self.style.map("Danger.TButton", background=[("active", "#991b1b")])
+        self.style.configure("Gold.TButton", background=self.gold_color, foreground="#12110f")
+        self.style.map("Gold.TButton", background=[("active", "#ca8a04")])
 
-        self.selected_build_type = tk.StringVar(value="")
+        # Interactive selections
+        self.selected_object = None  # Ref to current selected building or animal
+        self.blueprint_group = tk.StringVar(value="")
 
         self.show_character_selection()
 
@@ -283,17 +289,17 @@ class GameGUI:
         frame = ttk.Frame(self.root, padding=30)
         frame.pack(expand=True, fill="both")
 
-        title_lbl = ttk.Label(frame, text="CIVILIZATION RPG ADVENTURE", style="Title.TLabel", font=(FONT_FAMILY, 24, "bold"))
+        title_lbl = ttk.Label(frame, text="🏛️ 0 A.D. EMPIRE ADVENTURE 🏛️", style="Title.TLabel", font=(FONT_FAMILY, 24, "bold"))
         title_lbl.pack(pady=20)
 
-        subtitle_lbl = ttk.Label(frame, text="Elige tu Héroe y comienza la construcción de tu reino", font=(FONT_FAMILY, 12), foreground=self.secondary_text)
+        subtitle_lbl = ttk.Label(frame, text="Recluta un Héroe para gobernar las provincias y fundar una civilización eterna.", font=(FONT_FAMILY, 12), foreground=self.secondary_text)
         subtitle_lbl.pack(pady=5)
 
         name_frame = ttk.Frame(frame)
         name_frame.pack(pady=15)
-        ttk.Label(name_frame, text="Nombre del Héroe: ", font=(FONT_FAMILY, 12, "bold")).pack(side="left", padx=5)
+        ttk.Label(name_frame, text="Nombre de tu Legado: ", font=(FONT_FAMILY, 12, "bold")).pack(side="left", padx=5)
         self.name_entry = tk.Entry(name_frame, font=(FONT_FAMILY, 12), width=20, bg=self.card_color, fg=self.text_color, insertbackground=self.text_color, relief="flat")
-        self.name_entry.insert(0, "Aventurero")
+        self.name_entry.insert(0, "Decimus")
         self.name_entry.pack(side="left", padx=5)
 
         cards_frame = ttk.Frame(frame)
@@ -309,7 +315,7 @@ class GameGUI:
             ttk.Label(card, text=info["desc"], style="CardDesc.TLabel", wraplength=220, background=self.card_color).pack(anchor="w", pady=5)
 
             stats_text = f"HP: {info['hp']}   MP: {info['mp']}\nFuerza: {info['str']}   Agilidad: {info['agi']}   Inteligencia: {info['int']}"
-            ttk.Label(card, text=stats_text, font=(FONT_FAMILY, 9), foreground=self.gold_color, background=self.card_color).pack(anchor="w", pady=5)
+            ttk.Label(card, text=stats_text, font=(FONT_FAMILY, 9), foreground=self.accent_color, background=self.card_color).pack(anchor="w", pady=5)
 
             skills_preview = "Habilidades: " + ", ".join(info["skills"])
             ttk.Label(card, text=skills_preview, font=(FONT_FAMILY, 9, "italic"), foreground=self.success_color, background=self.card_color).pack(anchor="w", pady=5)
@@ -319,13 +325,13 @@ class GameGUI:
                                 activebackground=self.card_color, activeforeground=self.text_color, selectcolor=self.bg_color)
             rb.pack(pady=10)
 
-        start_btn = ttk.Button(frame, text="EMPEZAR AVENTURA", style="Success.TButton", command=self.on_start_adventure, padding=[30, 10])
+        start_btn = ttk.Button(frame, text="FUNDAR IMPERIO", style="Success.TButton", command=self.on_start_adventure, padding=[30, 10])
         start_btn.pack(pady=30)
 
     def on_start_adventure(self):
         name = self.name_entry.get().strip()
         if not name:
-            messagebox.showwarning("Falta Nombre", "Por favor ingresa un nombre para tu personaje.")
+            messagebox.showwarning("Falta Nombre", "Debes nombrar a tu Héroe.")
             return
 
         self.engine.create_character(name, self.selected_class.get())
@@ -376,7 +382,7 @@ class GameGUI:
 
         ttk.Separator(left_panel, orient="horizontal").pack(fill="x", pady=10)
 
-        res_title = ttk.Label(left_panel, text="RECURSOS DEL REINO", font=(FONT_FAMILY, 10, "bold"), background=self.card_color, foreground=self.accent_color)
+        res_title = ttk.Label(left_panel, text="RECURSOS DE LA PROVINCIA", font=(FONT_FAMILY, 10, "bold"), background=self.card_color, foreground=self.accent_color)
         res_title.pack(anchor="w", pady=5)
 
         resources_panel = ttk.Frame(left_panel, style="Card.TFrame")
@@ -387,15 +393,15 @@ class GameGUI:
             rf = ttk.Frame(resources_panel, style="Card.TFrame")
             rf.pack(fill="x", pady=1)
             ttk.Label(rf, text=r_name + ":", font=(FONT_FAMILY, 9), background=self.card_color).pack(side="left")
-            val_lbl = ttk.Label(rf, text="0", font=(FONT_FAMILY, 9, "bold"), background=self.card_color, foreground=self.gold_color if r_name == "Oro" else self.text_color)
+            val_lbl = ttk.Label(rf, text="0", font=(FONT_FAMILY, 9, "bold"), background=self.card_color, foreground=self.accent_color if r_name == "Oro" else self.text_color)
             val_lbl.pack(side="right")
             self.res_labels[r_name] = val_lbl
 
         ttk.Separator(left_panel, orient="horizontal").pack(fill="x", pady=10)
-        self.day_lbl = ttk.Label(left_panel, text="Día: 1", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.success_color)
+        self.day_lbl = ttk.Label(left_panel, text="Turno/Año: 1", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.success_color)
         self.day_lbl.pack(pady=5)
 
-        end_turn_btn = ttk.Button(left_panel, text="PASAR DÍA (TURNO)", style="Gold.TButton", command=self.pass_turn, padding=[10, 10])
+        end_turn_btn = ttk.Button(left_panel, text="AVANZAR DÍA", style="Gold.TButton", command=self.pass_turn, padding=[10, 10])
         end_turn_btn.pack(fill="x", pady=5)
 
         self.notebook = ttk.Notebook(self.root)
@@ -429,7 +435,7 @@ class GameGUI:
         log_frame.pack(side="bottom", fill="x", padx=5, pady=5)
         log_frame.pack_propagate(False)
 
-        ttk.Label(log_frame, text="Bitácora de Eventos del Reino:", font=(FONT_FAMILY, 9, "bold"), background=self.card_color, foreground=self.accent_color).pack(anchor="w", padx=10, pady=2)
+        ttk.Label(log_frame, text="Bitácora de Eventos de la Provincia:", font=(FONT_FAMILY, 9, "bold"), background=self.card_color, foreground=self.accent_color).pack(anchor="w", padx=10, pady=2)
 
         self.log_listbox = tk.Listbox(log_frame, bg=self.card_color, fg=self.secondary_text, font=(FONT_FAMILY, 9), relief="flat", highlightthickness=0)
         self.log_listbox.pack(fill="both", expand=True, padx=10, pady=2)
@@ -446,18 +452,18 @@ class GameGUI:
         self.avatar_canvas.create_polygon(40, 10, 65, 30, 40, 70, 15, 30, fill="#fca5a5", outline="#f87171")
         self.avatar_canvas.create_polygon(40, 10, 40, 70, 15, 30, fill="#f87171")
         if cls == "Guerrero":
-            self.avatar_canvas.create_polygon(40, 5, 55, 20, 25, 20, fill="#64748b", outline="#475569")
-            self.avatar_canvas.create_polygon(40, 5, 40, 20, 25, 20, fill="#475569")
+            self.avatar_canvas.create_polygon(40, 5, 55, 20, 25, 20, fill="#d97706", outline="#92400e")
+            self.avatar_canvas.create_polygon(40, 5, 40, 20, 25, 20, fill="#92400e")
             self.avatar_canvas.create_polygon(25, 20, 10, 10, 20, 25, fill="#cbd5e1")
             self.avatar_canvas.create_polygon(55, 20, 70, 10, 60, 25, fill="#94a3b8")
         elif cls == "Mago":
-            self.avatar_canvas.create_polygon(40, 2, 60, 25, 20, 25, fill="#4338ca", outline="#3730a3")
-            self.avatar_canvas.create_polygon(40, 2, 40, 25, 20, 25, fill="#3730a3")
-            self.avatar_canvas.create_polygon(40, 75, 55, 50, 25, 50, fill="#e2e8f0", outline="#cbd5e1")
+            self.avatar_canvas.create_polygon(40, 2, 60, 25, 20, 25, fill="#1e3a8a", outline="#172554")
+            self.avatar_canvas.create_polygon(40, 2, 40, 25, 20, 25, fill="#172554")
+            self.avatar_canvas.create_polygon(40, 75, 55, 50, 25, 50, fill="#f1f5f9", outline="#e2e8f0")
         else:
-            self.avatar_canvas.create_polygon(15, 30, 65, 30, 40, 50, fill="#1e293b")
-            self.avatar_canvas.create_rectangle(30, 35, 36, 38, fill="#a855f7", outline="")
-            self.avatar_canvas.create_rectangle(44, 35, 50, 38, fill="#a855f7", outline="")
+            self.avatar_canvas.create_polygon(15, 30, 65, 30, 40, 50, fill="#18181b")
+            self.avatar_canvas.create_rectangle(30, 35, 36, 38, fill="#fbbf24", outline="")
+            self.avatar_canvas.create_rectangle(44, 35, 50, 38, fill="#fbbf24", outline="")
 
     def update_stats_display(self):
         p = self.engine.player
@@ -478,7 +484,7 @@ class GameGUI:
         self.res_labels["Piedra"].config(text=str(p.stone))
         self.res_labels["Comida"].config(text=str(p.food))
         self.res_labels["Materiales"].config(text=str(p.materials))
-        self.day_lbl.config(text=f"Día: {self.engine.turn}")
+        self.day_lbl.config(text=f"Día/Año: {self.engine.turn}")
 
     def allocate_stat(self, stat):
         p = self.engine.player
@@ -507,7 +513,7 @@ class GameGUI:
         if not p:
             return
         self.engine.turn += 1
-        self.engine.log(f"--- Comienza el Día {self.engine.turn} ---")
+        self.engine.log(f"--- Comienza el Día/Año {self.engine.turn} ---")
         hp_regen = int(p.max_hp * 0.1)
         mp_regen = int(p.max_mp * 0.1)
         p.hp = min(p.max_hp, p.hp + hp_regen)
@@ -543,9 +549,9 @@ class GameGUI:
         top_bar = ttk.Frame(self.tab_civilization, padding=10)
         top_bar.pack(fill="x")
 
-        ttk.Label(top_bar, text="CONSTRUYE TU CIVILIZACIÓN", font=(FONT_FAMILY, 14, "bold"), foreground=self.accent_color).pack(side="left")
+        ttk.Label(top_bar, text="🏛️ CIVILIZACIÓN & REINO", font=(FONT_FAMILY, 14, "bold"), foreground=self.accent_color).pack(side="left")
 
-        self.build_status_lbl = ttk.Label(top_bar, text="Selecciona un edificio para construir y haz clic en el mapa.", font=(FONT_FAMILY, 9), foreground=self.secondary_text)
+        self.build_status_lbl = ttk.Label(top_bar, text="Usa WASD/Flechas para moverte. Clic para seleccionar o construir.", font=(FONT_FAMILY, 9), foreground=self.secondary_text)
         self.build_status_lbl.pack(side="right")
 
         left_menu = ttk.Frame(self.tab_civilization, style="Card.TFrame", padding=10, width=240)
@@ -554,7 +560,6 @@ class GameGUI:
 
         ttk.Label(left_menu, text="PLANOS DISPONIBLES", font=(FONT_FAMILY, 10, "bold"), background=self.card_color).pack(anchor="w", pady=5)
 
-        self.blueprint_group = tk.StringVar(value="")
         for b_name, costs in BUILDINGS_TYPES.items():
             frame = ttk.Frame(left_menu, style="Card.TFrame", padding=5)
             frame.pack(fill="x", pady=5)
@@ -569,13 +574,13 @@ class GameGUI:
             ttk.Label(frame, text=cost_text, font=(FONT_FAMILY, 8), foreground=self.gold_color, background=self.card_color).pack(anchor="w", padx=20)
             ttk.Label(frame, text=costs["desc"], font=(FONT_FAMILY, 8), foreground=self.secondary_text, wraplength=180, justify="left", background=self.card_color).pack(anchor="w", padx=20, pady=2)
 
-        cancel_btn = ttk.Button(left_menu, text="Cancelar Construcción", style="Danger.TButton", command=self.cancel_construction)
+        cancel_btn = ttk.Button(left_menu, text="Cancelar Plano", style="Danger.TButton", command=self.cancel_construction)
         cancel_btn.pack(fill="x", pady=10)
 
         ttk.Separator(left_menu, orient="horizontal").pack(fill="x", pady=5)
         ttk.Label(left_menu, text="CORRALES & ANIMALES", font=(FONT_FAMILY, 10, "bold"), background=self.card_color).pack(anchor="w", pady=5)
 
-        self.buy_animal_btn = ttk.Button(left_menu, text="Criar Nuevo Animal", command=self.open_animal_breeder_dialog, state="disabled")
+        self.buy_animal_btn = ttk.Button(left_menu, text="Criar Animal", command=self.open_animal_breeder_dialog, state="disabled")
         self.buy_animal_btn.pack(fill="x", pady=5)
 
         self.map_frame = ttk.Frame(self.tab_civilization, padding=5)
@@ -586,33 +591,60 @@ class GameGUI:
         self.canvas_width = self.cols * self.cell_size
         self.canvas_height = self.rows * self.cell_size
 
-        self.map_canvas = tk.Canvas(self.map_frame, width=self.canvas_width, height=self.canvas_height, bg="#27272a", highlightthickness=0)
+        # Grid Canvas
+        self.map_canvas = tk.Canvas(self.map_frame, width=self.canvas_width, height=self.canvas_height, bg="#2d2a26", highlightthickness=0)
         self.map_canvas.pack(expand=True)
 
+        # Enable key focus on canvas clicks
         self.map_canvas.bind("<Button-1>", self.on_map_clicked)
+        self.map_canvas.bind("<Key>", self.on_key_pressed)
+        self.map_canvas.focus_set()
+
         self.draw_civilization_map()
 
     def on_blueprint_selected(self):
         bp = self.blueprint_group.get()
         if bp:
-            self.build_status_lbl.config(text=f"Modo: Construir {bp}. Haz clic en una celda vacía del mapa.", foreground=self.success_color)
+            self.build_status_lbl.config(text=f"Modo Construir: {bp}. Haz clic en el mapa.", foreground=self.accent_color)
 
     def cancel_construction(self):
         self.blueprint_group.set("")
-        self.build_status_lbl.config(text="Selecciona un edificio para construir y haz clic en el mapa.", foreground=self.secondary_text)
+        self.build_status_lbl.config(text="Usa WASD/Flechas para moverte. Clic para seleccionar o construir.", foreground=self.secondary_text)
 
     def draw_civilization_map(self):
         self.map_canvas.delete("all")
+
+        # Draw realistic classical flagstone/grassy low-poly patches
         for r in range(self.rows):
             for c in range(self.cols):
                 x1, y1 = c * self.cell_size, r * self.cell_size
                 x2, y2 = x1 + self.cell_size, y1 + self.cell_size
-                tile_color = "#3f6212" if (r + c) % 2 == 0 else "#365314"
-                self.map_canvas.create_rectangle(x1, y1, x2, y2, fill=tile_color, outline="#14532d")
-                self.map_canvas.create_polygon(x1+10, y1+15, x1+15, y1+5, x1+20, y1+15, fill="#4d7c0f", outline="")
-                self.map_canvas.create_polygon(x1+45, y1+50, x1+50, y1+40, x1+55, y1+50, fill="#15803d", outline="")
+
+                # Dynamic Roman floor pattern
+                tile_color = "#383530" if (r + c) % 2 == 0 else "#2d2a26"
+                self.map_canvas.create_rectangle(x1, y1, x2, y2, fill=tile_color, outline="#1f1d1a")
+
+                # Roman paving stones
+                self.map_canvas.create_polygon(x1+10, y1+15, x1+25, y1+10, x1+35, y1+25, x1+20, y1+35, fill="#4c4740", outline="")
+                self.map_canvas.create_polygon(x1+45, y1+55, x1+65, y1+50, x1+55, y1+65, fill="#403c36", outline="")
+
+        # Draw selection ring if something is selected
+        if self.selected_object:
+            # Active selected building ring
+            if isinstance(self.selected_object, Building):
+                x_sel = self.selected_object.c * self.cell_size
+                y_sel = self.selected_object.r * self.cell_size
+                self.map_canvas.create_oval(x_sel+5, y_sel+5, x_sel+70, y_sel+70, outline=self.accent_color, width=3)
+
+        # Draw placed buildings
         for b in self.engine.buildings:
             self.draw_lowpoly_building(b)
+
+        # Draw physical Character avatar
+        if self.engine.player:
+            self.draw_physical_character()
+
+        # Update corral buttons
         corrals = sum(1 for b in self.engine.buildings if b.type == "Corral")
         if corrals > 0:
             self.buy_animal_btn.config(state="normal")
@@ -625,59 +657,179 @@ class GameGUI:
         cs = self.cell_size
         cx, cy = x_start + cs/2, y_start + cs/2
 
+        # Roman Architectural Details (0 A.D. Aesthetic)
         if b.type == "Casa":
-            self.map_canvas.create_polygon(x_start+20, y_start+60, x_start+55, y_start+60, x_start+55, y_start+35, x_start+20, y_start+35, fill="#f1f5f9", outline="#94a3b8")
-            self.map_canvas.create_polygon(x_start+20, y_start+35, x_start+37, y_start+35, x_start+37, y_start+60, x_start+20, y_start+60, fill="#cbd5e1", outline="")
-            self.map_canvas.create_polygon(x_start+15, y_start+35, cx, y_start+10, x_start+60, y_start+35, fill="#ef4444", outline="#dc2626")
-            self.map_canvas.create_polygon(x_start+15, y_start+35, cx, y_start+10, cx, y_start+35, fill="#dc2626", outline="")
-            self.map_canvas.create_rectangle(x_start+33, y_start+48, x_start+43, y_start+60, fill="#78350f", outline="")
-            self.map_canvas.create_polygon(x_start+45, y_start+40, x_start+50, y_start+40, x_start+50, y_start+45, x_start+45, y_start+45, fill="#38bdf8")
-        elif b.type == "Granja":
-            self.map_canvas.create_polygon(x_start+10, y_start+50, x_start+35, y_start+20, x_start+65, y_start+35, x_start+40, y_start+65, fill="#78350f", outline="#451a03")
-            self.map_canvas.create_polygon(x_start+25, y_start+35, x_start+28, y_start+25, x_start+31, y_start+35, fill="#fbbf24")
-            self.map_canvas.create_polygon(x_start+38, y_start+45, x_start+41, y_start+35, x_start+44, y_start+45, fill="#f59e0b")
-            self.map_canvas.create_polygon(x_start+48, y_start+38, x_start+51, y_start+28, x_start+54, y_start+38, fill="#fbbf24")
-            self.map_canvas.create_line(x_start+35, y_start+35, x_start+35, y_start+55, fill="#d97706", width=2)
-            self.map_canvas.create_line(x_start+28, y_start+42, x_start+42, y_start+42, fill="#d97706", width=2)
-        elif b.type == "Corral":
-            self.map_canvas.create_rectangle(x_start+15, y_start+15, x_start+60, y_start+60, fill="", outline="#b45309", width=2)
-            self.map_canvas.create_polygon(x_start+15, y_start+15, x_start+20, y_start+10, x_start+25, y_start+15, fill="#b45309")
-            self.map_canvas.create_polygon(x_start+50, y_start+15, x_start+55, y_start+10, x_start+60, y_start+15, fill="#b45309")
-            self.map_canvas.create_polygon(x_start+25, y_start+40, x_start+45, y_start+40, x_start+40, y_start+50, x_start+30, y_start+50, fill="#0ea5e9", outline="#0284c7")
-        elif b.type == "Taller":
-            self.map_canvas.create_polygon(x_start+15, y_start+55, x_start+55, y_start+55, x_start+55, y_start+30, x_start+15, y_start+30, fill="#64748b", outline="#475569")
-            self.map_canvas.create_polygon(x_start+15, y_start+30, x_start+35, y_start+30, x_start+35, y_start+55, x_start+15, y_start+55, fill="#475569")
-            self.map_canvas.create_polygon(x_start+25, y_start+38, x_start+45, y_start+38, x_start+40, y_start+43, x_start+30, y_start+43, fill="#334155")
-            self.map_canvas.create_rectangle(x_start+33, y_start+43, x_start+37, y_start+52, fill="#334155")
-            self.map_canvas.create_polygon(x_start+45, y_start+15, x_start+52, y_start+15, x_start+52, y_start+30, x_start+45, y_start+30, fill="#475569")
+            # Pillar foundation
+            self.map_canvas.create_polygon(x_start+15, y_start+60, x_start+60, y_start+60, x_start+55, y_start+30, x_start+20, y_start+30, fill="#cbd5e1", outline="#94a3b8")
+            # Wooden trim shadow
+            self.map_canvas.create_polygon(x_start+15, y_start+30, x_start+38, y_start+30, x_start+38, y_start+60, x_start+15, y_start+60, fill="#94a3b8")
+            # Hellenic style triangular clay roof (terracotta)
+            self.map_canvas.create_polygon(x_start+10, y_start+30, cx, y_start+8, x_start+65, y_start+30, fill="#b45309", outline="#78350f")
+            self.map_canvas.create_polygon(x_start+10, y_start+30, cx, y_start+8, cx, y_start+30, fill="#78350f")
+            # Classical Roman Arched entrance
+            self.map_canvas.create_oval(x_start+30, y_start+45, x_start+46, y_start+60, fill="#1c1917", outline="#78350f")
+            self.map_canvas.create_rectangle(x_start+30, y_start+52, x_start+46, y_start+60, fill="#1c1917", outline="")
 
-        self.map_canvas.create_rectangle(x_start+45, y_start+45, x_start+70, y_start+65, fill="#1e1b4b", outline="#6366f1")
-        self.map_canvas.create_text(x_start+58, y_start+55, text=f"L.{b.level}", font=(FONT_FAMILY, 8, "bold"), fill="#ffffff")
+        elif b.type == "Granja":
+            # Terracotta border garden plot
+            self.map_canvas.create_polygon(x_start+8, y_start+52, x_start+38, y_start+18, x_start+68, y_start+38, x_start+38, y_start+68, fill="#78350f", outline="#451a03")
+            # Golden wheat bundles (triangular vectors)
+            self.map_canvas.create_polygon(x_start+20, y_start+40, x_start+25, y_start+22, x_start+28, y_start+40, fill="#fbbf24")
+            self.map_canvas.create_polygon(x_start+35, y_start+48, x_start+40, y_start+30, x_start+43, y_start+48, fill="#d97706")
+            self.map_canvas.create_polygon(x_start+48, y_start+42, x_start+52, y_start+25, x_start+56, y_start+42, fill="#fbbf24")
+            # Classical Roman garden pillar
+            self.map_canvas.create_rectangle(x_start+34, y_start+30, x_start+39, y_start+55, fill="#d1d5db", outline="#9ca3af")
+            self.map_canvas.create_polygon(x_start+32, y_start+30, x_start+41, y_start+30, x_start+37, y_start+27, fill="#9ca3af")
+
+        elif b.type == "Corral":
+            # Ancient flagstone walls
+            self.map_canvas.create_rectangle(x_start+12, y_start+12, x_start+63, y_start+63, fill="", outline="#78716c", width=3)
+            # Pillars on corners
+            self.map_canvas.create_rectangle(x_start+10, y_start+10, x_start+18, y_start+18, fill="#d6d3d1", outline="#a8a29e")
+            self.map_canvas.create_rectangle(x_start+57, y_start+10, x_start+65, y_start+18, fill="#d6d3d1", outline="#a8a29e")
+            self.map_canvas.create_rectangle(x_start+10, y_start+57, x_start+18, y_start+65, fill="#d6d3d1", outline="#a8a29e")
+            self.map_canvas.create_rectangle(x_start+57, y_start+57, x_start+65, y_start+65, fill="#d6d3d1", outline="#a8a29e")
+
+        elif b.type == "Taller":
+            # Stone masonry workshop with black iron trim
+            self.map_canvas.create_polygon(x_start+15, y_start+58, x_start+60, y_start+58, x_start+55, y_start+28, x_start+20, y_start+28, fill="#78716c", outline="#44403c")
+            self.map_canvas.create_polygon(x_start+15, y_start+28, x_start+38, y_start+28, x_start+38, y_start+58, x_start+15, y_start+58, fill="#44403c")
+            # Chimney with active low-poly smoke
+            self.map_canvas.create_rectangle(x_start+44, y_start+12, x_start+52, y_start+28, fill="#292524", outline="#1c1917")
+            self.map_canvas.create_polygon(x_start+40, y_start+8, x_start+45, y_start+2, x_start+50, y_start+8, fill="#a1a1aa", outline="")
+
+        # Imperial Badge
+        self.map_canvas.create_rectangle(x_start+48, y_start+46, x_start+72, y_start+66, fill="#7f1d1d", outline="#d97706")
+        self.map_canvas.create_text(x_start+60, y_start+56, text=f"L.{b.level}", font=(FONT_FAMILY, 8, "bold"), fill="#f59e0b")
+
+    def draw_physical_character(self):
+        p = self.engine.player
+        cx, cy = p.px, p.py
+
+        # Selection ring for player
+        self.map_canvas.create_oval(cx-18, cy-18, cx+18, cy+18, outline="#10b981", width=1, dash=(4, 2))
+
+        if p.char_class == "Guerrero":
+            # Hoplite Bronze Chestplate
+            self.map_canvas.create_polygon(cx-10, cy+12, cx+10, cy+12, cx+6, cy-4, cx-6, cy-4, fill="#b45309", outline="#78350f")
+            # Spartan / Hoplite Crimson Cape
+            self.map_canvas.create_polygon(cx-10, cy+12, cx-15, cy+25, cx, cy+20, fill="#b91c1c")
+            # Bronze Corinthian Helmet
+            self.map_canvas.create_polygon(cx-6, cy-4, cx+6, cy-4, cx+4, cy-15, cx-4, cy-15, fill="#d97706", outline="#78350f")
+            self.map_canvas.create_polygon(cx-1, cy-15, cx+1, cy-22, cx-4, cy-22, fill="#b91c1c") # Crest
+            # Round Aspis Shield
+            self.map_canvas.create_oval(cx-15, cy-2, cx-5, cy+8, fill="#d97706", outline="#92400e", width=2)
+            # Bronze Spear
+            self.map_canvas.create_line(cx+10, cy-15, cx+10, cy+20, fill="#78350f", width=2)
+            self.map_canvas.create_polygon(cx+9, cy-15, cx+10, cy-21, cx+11, cy-15, fill="#cbd5e1")
+
+        elif p.char_class == "Mago":
+            # Long priestly ancient linen robes
+            self.map_canvas.create_polygon(cx-8, cy+16, cx+8, cy+16, cx+4, cy-4, cx-4, cy-4, fill="#1e3a8a", outline="#1d4ed8")
+            self.map_canvas.create_polygon(cx-4, cy-4, cx+4, cy-4, cx+3, cy-13, cx-3, cy-13, fill="#fca5a5") # Head
+            # Toga sash
+            self.map_canvas.create_line(cx-6, cy+10, cx+6, cy-4, fill="#fbbf24", width=3)
+            # Ceremonial Golden Staff
+            self.map_canvas.create_line(cx+10, cy-18, cx+10, cy+18, fill="#fbbf24", width=2)
+            self.map_canvas.create_oval(cx+8, cy-22, cx+12, cy-18, fill="#f59e0b", outline="#eab308")
+
+        else: # Ladrón
+            # Agile Hostigador Leather Hood
+            self.map_canvas.create_polygon(cx-7, cy+12, cx+7, cy+12, cx+4, cy-4, cx-4, cy-4, fill="#1c1917", outline="#44403c")
+            self.map_canvas.create_polygon(cx-5, cy-4, cx+5, cy-4, cx, cy-16, fill="#292524", outline="#1c1917")
+            # Glowing focus sash
+            self.map_canvas.create_oval(cx-3, cy-10, cx+3, cy-5, fill="#a855f7", outline="")
+            # Dual Bronze Gladii
+            self.map_canvas.create_line(cx-11, cy+2, cx-15, cy-10, fill="#cbd5e1", width=2)
+            self.map_canvas.create_line(cx+11, cy+2, cx+15, cy-10, fill="#cbd5e1", width=2)
+
+    def on_key_pressed(self, event):
+        p = self.engine.player
+        if not p:
+            return
+
+        dx, dy = 0, 0
+        step = 10
+
+        key = event.keysym.lower()
+        if key in ["w", "up"]:
+            dy = -step
+        elif key in ["s", "down"]:
+            dy = step
+        elif key in ["a", "left"]:
+            dx = -step
+        elif key in ["d", "right"]:
+            dx = step
+
+        new_px = p.px + dx
+        new_py = p.py + dy
+
+        # Boundary constraints
+        if new_px < 15 or new_px > self.canvas_width - 15 or new_py < 15 or new_py > self.canvas_height - 15:
+            return
+
+        # Collision check with all placed buildings
+        collision = False
+        for b in self.engine.buildings:
+            bx_min = b.c * self.cell_size
+            by_min = b.r * self.cell_size
+            bx_max = bx_min + self.cell_size
+            by_max = by_min + self.cell_size
+
+            # Box-collision with player radius padding
+            if (new_px + 12 > bx_min and new_px - 12 < bx_max and
+                new_py + 12 > by_min and new_py - 12 < by_max):
+                collision = True
+                break
+
+        if not collision:
+            p.px = new_px
+            p.py = new_py
+            self.draw_civilization_map()
 
     def on_map_clicked(self, event):
+        self.map_canvas.focus_set() # Gain keyboard focus
+
+        # Coordinate to grid cell
         c = event.x // self.cell_size
         r = event.y // self.cell_size
-        existing = next((b for b in self.engine.buildings if b.r == r and b.c == c), None)
-        if existing:
-            self.blueprint_group.set("")
-            self.open_building_options_dialog(existing)
+
+        # Check click matches a building
+        clicked_b = next((b for b in self.engine.buildings if b.r == r and b.c == c), None)
+
+        if clicked_b:
+            self.selected_object = clicked_b
+            self.blueprint_group.set("") # Reset build mode
+            self.draw_civilization_map()
+            self.open_building_options_dialog(clicked_b)
             return
+
+        # Build structure
         bp = self.blueprint_group.get()
         if not bp:
+            # Deselect current selected building if clicking empty space
+            self.selected_object = None
+            self.draw_civilization_map()
             return
+
         costs = BUILDINGS_TYPES[bp]
         p = self.engine.player
+
         if p.wood < costs["wood"] or p.stone < costs["stone"] or p.gold < costs["gold"]:
-            messagebox.showerror("Recursos Insuficientes", "No tienes suficientes recursos para construir este edificio.")
+            messagebox.showerror("Recursos Insuficientes", "Tu civilización carece de materiales de construcción.")
             return
+
         p.wood -= costs["wood"]
         p.stone -= costs["stone"]
         p.gold -= costs["gold"]
+
         new_b = Building(bp, r, c)
         self.engine.buildings.append(new_b)
-        self.engine.log(f"Has construido una {bp} en la zona ({r+1}, {c+1}).")
-        self.blueprint_group.set("")
-        self.build_status_lbl.config(text="Selecciona un edificio para construir y haz clic en el mapa.", foreground=self.secondary_text)
+        self.engine.log(f"Has erigido un plano de {bp} en la zona ({r+1}, {c+1}).")
+
+        self.blueprint_group.set("") # Reset build
+        self.build_status_lbl.config(text="Usa WASD/Flechas para moverte. Clic para seleccionar o construir.", foreground=self.secondary_text)
+
         self.update_stats_display()
         self.draw_civilization_map()
         self.update_logs()
@@ -696,9 +848,9 @@ class GameGUI:
 
         ttk.Label(opt_window, text=f"{b.type} (Nivel {b.level})", font=(FONT_FAMILY, 14, "bold"), foreground=self.accent_color).pack(pady=10)
 
-        status_text = "Lista para producir en el próximo turno."
+        status_text = "Produciendo recursos para la civilización."
         if b.type == "Granja" and b.ready_to_harvest:
-            status_text = "¡Cultivo maduro listo para cosechar!"
+            status_text = "¡Campos de trigo maduros listos para la cosecha!"
         ttk.Label(opt_window, text=status_text, font=(FONT_FAMILY, 10, "italic"), foreground=self.success_color).pack(pady=5)
 
         btn_frame = ttk.Frame(opt_window)
@@ -714,7 +866,7 @@ class GameGUI:
         upgrade_btn.pack(fill="x", pady=5)
 
         sell_val = int(BUILDINGS_TYPES[b.type]["gold"] * 0.5)
-        sell_btn = ttk.Button(btn_frame, text=f"Demoler & Vender (+{sell_val} Oro)", style="Danger.TButton",
+        sell_btn = ttk.Button(btn_frame, text=f"Demoler & Reclamar (+{sell_val} Oro)", style="Danger.TButton",
                               command=lambda: self.sell_building(b, sell_val, opt_window))
         sell_btn.pack(fill="x", pady=5)
 
@@ -724,7 +876,7 @@ class GameGUI:
         trigo_yield = 2 + (b.level * 2)
         p.inventory["Trigo"] = p.inventory.get("Trigo", 0) + trigo_yield
         leveled_up = p.gain_job_xp("Granjero", 25)
-        self.engine.log(f"Cosechaste {trigo_yield} de Trigo. Granjero obtiene +25 XP.")
+        self.engine.log(f"Cosechaste {trigo_yield} de Trigo en los campos imperiales. Granjero obtiene +25 XP.")
         if leveled_up:
             self.engine.log("¡Tu nivel de Granjero ha aumentado!")
         self.update_stats_display()
@@ -735,13 +887,13 @@ class GameGUI:
     def upgrade_building(self, b, costs, window):
         p = self.engine.player
         if p.wood < costs["wood"] or p.stone < costs["stone"] or p.gold < costs["gold"]:
-            messagebox.showerror("Recursos Insuficientes", "No tienes suficientes recursos para esta mejora.")
+            messagebox.showerror("Recursos Insuficientes", "Faltan recursos para la expansión arquitectónica.")
             return
         p.wood -= costs["wood"]
         p.stone -= costs["stone"]
         p.gold -= costs["gold"]
         b.level += 1
-        self.engine.log(f"¡Has mejorado tu {b.type} al nivel {b.level}!")
+        self.engine.log(f"¡Has expandido tu {b.type} al nivel {b.level}!")
         self.update_stats_display()
         self.draw_civilization_map()
         self.update_logs()
@@ -752,6 +904,7 @@ class GameGUI:
         p.gold += value
         self.engine.buildings.remove(b)
         self.engine.log(f"Demoliste {b.type} y recuperaste +{value} Oro.")
+        self.selected_object = None
         self.update_stats_display()
         self.draw_civilization_map()
         self.update_logs()
@@ -787,7 +940,7 @@ class GameGUI:
         hunt_btn.pack(fill="x", pady=5)
 
         ttk.Separator(self.left_adv_frame, orient="horizontal").pack(fill="x", pady=10)
-        self.explore_btn = ttk.Button(self.left_adv_frame, text="EXPLORAR REINO SELECCIONADO", style="Success.TButton", command=self.explore_realm)
+        self.explore_btn = ttk.Button(self.left_adv_frame, text="EXPLORAR REINO", style="Success.TButton", command=self.explore_realm)
         self.explore_btn.pack(fill="x", pady=10, ipady=5)
 
         self.right_adv_frame = ttk.Frame(self.tab_adventure, padding=10)
@@ -808,14 +961,15 @@ class GameGUI:
         banner_canvas = tk.Canvas(self.battle_arena, width=200, height=180, bg=self.card_color, highlightthickness=0)
         banner_canvas.pack(pady=20)
 
-        banner_canvas.create_polygon(100, 20, 150, 40, 140, 120, 100, 160, 60, 120, 50, 40, fill="#475569", outline="#cbd5e1", width=3)
-        banner_canvas.create_polygon(100, 30, 140, 46, 132, 112, 100, 146, 68, 112, 60, 46, fill="#64748b")
-        banner_canvas.create_line(40, 150, 160, 30, fill="#e2e8f0", width=6)
-        banner_canvas.create_rectangle(50, 140, 65, 145, fill="#b45309")
-        banner_canvas.create_line(160, 150, 40, 30, fill="#e2e8f0", width=6)
-        banner_canvas.create_rectangle(135, 140, 150, 145, fill="#b45309")
+        # Beautiful lowpoly shield
+        banner_canvas.create_polygon(100, 20, 150, 40, 140, 120, 100, 160, 60, 120, 50, 40, fill="#7f1d1d", outline="#d97706", width=3)
+        banner_canvas.create_polygon(100, 30, 140, 46, 132, 112, 100, 146, 68, 112, 60, 46, fill="#991b1b")
+        banner_canvas.create_line(40, 150, 160, 30, fill="#cbd5e1", width=6)
+        banner_canvas.create_rectangle(50, 140, 65, 145, fill="#d97706")
+        banner_canvas.create_line(160, 150, 40, 30, fill="#cbd5e1", width=6)
+        banner_canvas.create_rectangle(135, 140, 150, 145, fill="#d97706")
 
-        ttk.Label(self.battle_arena, text="Explora los reinos en busca de monstruos legendarios para ganar oro y experiencia.",
+        ttk.Label(self.battle_arena, text="Explora las provincias bárbaras en busca de gloria, oro y tesoros antiguos.",
                   font=(FONT_FAMILY, 10, "italic"), foreground=self.secondary_text, background=self.card_color, justify="center", wraplength=400).pack(pady=10)
 
     def hunt_animals(self):
@@ -830,7 +984,7 @@ class GameGUI:
             p.food += food_gained
             p.inventory["Hierbas"] = p.inventory.get("Hierbas", 0) + 2
             leveled_up = p.gain_job_xp("Cazador", 35)
-            self.engine.log(f"Caza exitosa! Obtienes {food_gained} de Comida y +2 Hierbas. Cazador +35 XP.")
+            self.engine.log(f"Caza exitosa! Reclamas +{food_gained} de Comida. Cazador +35 XP.")
             if leveled_up:
                 self.engine.log("¡Tu nivel de Cazador ha aumentado!")
         else:
@@ -853,21 +1007,21 @@ class GameGUI:
             found_stone = random.randint(5, 15) * realm["level"]
             p.wood += found_wood
             p.stone += found_stone
-            self.engine.log(f"¡Encontraste un claro abandonado! Reclamas +{found_wood} Madera y +{found_stone} Piedra.")
+            self.engine.log(f"¡Encontraste recursos antiguos! Obtienes +{found_wood} Madera y +{found_stone} Piedra.")
             self.update_stats_display()
             self.update_logs()
         else:
             m_name = random.choice(realm["monsters"])
             m_lvl = random.randint(realm["level"], realm["level"] + 2)
             monster = Monster(m_name, m_lvl)
-            self.engine.log(f"¡Un {m_name} (Nivel {m_lvl}) bloquea tu camino!")
+            self.engine.log(f"¡Un peligroso {m_name} (Nivel {m_lvl}) ataca tu legión!")
             self.update_logs()
             self.start_combat_interface(monster)
 
     def start_combat_interface(self, monster):
         for widget in self.battle_arena.winfo_children():
             widget.destroy()
-        ttk.Label(self.battle_arena, text=f"Lucha contra: {monster.name}", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.danger_color).pack(pady=5)
+        ttk.Label(self.battle_arena, text=f"Combate: {monster.name}", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.danger_color).pack(pady=5)
         self.monster_hp_lbl = ttk.Label(self.battle_arena, text=f"HP: {monster.hp}/{monster.max_hp}", font=(FONT_FAMILY, 10, "bold"), background=self.card_color)
         self.monster_hp_lbl.pack()
         self.monster_hp_bar = ttk.Progressbar(self.battle_arena, length=300, mode="determinate")
@@ -880,14 +1034,14 @@ class GameGUI:
 
         act_frame = ttk.Frame(self.battle_arena, style="Card.TFrame")
         act_frame.pack(fill="x", pady=10)
-        att_btn = ttk.Button(act_frame, text="⚔️ Atacar", command=lambda: self.combat_action("attack", monster))
+        att_btn = ttk.Button(act_frame, text="⚔️ Gladius", command=lambda: self.combat_action("attack", monster))
         att_btn.pack(side="left", padx=5, expand=True, fill="x")
         skill_name = CLASSES_INFO[self.engine.player.char_class]["skills"][0]
         skill_btn = ttk.Button(act_frame, text=f"✨ {skill_name}", command=lambda: self.combat_action("skill", monster))
         skill_btn.pack(side="left", padx=5, expand=True, fill="x")
-        heal_btn = ttk.Button(act_frame, text="🧪 Usar Poción", command=lambda: self.combat_action("potion", monster))
+        heal_btn = ttk.Button(act_frame, text="🧪 Poción", command=lambda: self.combat_action("potion", monster))
         heal_btn.pack(side="left", padx=5, expand=True, fill="x")
-        esc_btn = ttk.Button(act_frame, text="🏃 Huir", style="Danger.TButton", command=lambda: self.combat_action("escape", monster))
+        esc_btn = ttk.Button(act_frame, text="🏃 Retirada", style="Danger.TButton", command=lambda: self.combat_action("escape", monster))
         esc_btn.pack(side="left", padx=5, expand=True, fill="x")
 
     def update_monster_hp_bar(self, monster):
@@ -925,7 +1079,7 @@ class GameGUI:
                 self.combat_log(f"Usas Golpe de Escudo infligiendo {dmg} de daño de aplastamiento.")
             else:
                 dmg = random.randint(p.agility + 6, p.agility + 12)
-                self.combat_log(f"Realizas una Puñalada Rápida causando {dmg} de daño perforante.")
+                self.combat_log(f"Realizas una Puñalada Rápida causando {dmg} de daño.")
             monster.hp = max(0, monster.hp - dmg)
         elif action == "potion":
             if p.inventory.get("Poción de Vida", 0) <= 0:
@@ -938,13 +1092,13 @@ class GameGUI:
         elif action == "escape":
             escape_chance = 0.4 + (p.agility * 0.02)
             if random.random() < escape_chance:
-                self.engine.log("Lograste escapar del combate a salvo.")
+                self.engine.log("Efectuaste una retirada táctica.")
                 self.init_empty_arena()
                 self.update_stats_display()
                 self.update_logs()
                 return
             else:
-                self.combat_log("¡No pudiste escapar!")
+                self.combat_log("¡La retirada falló!")
         self.update_monster_hp_bar(monster)
         if monster.hp <= 0:
             self.on_combat_victory(monster)
@@ -1009,7 +1163,7 @@ class GameGUI:
     def buy_animal(self, name, info, window):
         p = self.engine.player
         if p.gold < info["cost"]:
-            messagebox.showerror("Sin Oro", "No tienes suficiente oro para comprar este animal.")
+            messagebox.showerror("Sin Oro", "Faltan fondos imperiales para adquirir este animal.")
             return
         p.gold -= info["cost"]
         new_animal = Animal(name, info["color"], info["feed_cost"], info["product"], info["gain"])
@@ -1020,9 +1174,7 @@ class GameGUI:
         self.update_logs()
         window.destroy()
 
-    # Market Implementation
     def setup_market_tab(self):
-        # Splitting Market Tab into Buy panel and Sell/Inventory panel
         buy_frame = ttk.Frame(self.tab_market, padding=10, style="Card.TFrame")
         buy_frame.pack(side="left", fill="both", expand=True, padx=5, pady=5)
 
@@ -1030,7 +1182,7 @@ class GameGUI:
 
         for item, prices in ITEMS_PRICE.items():
             if item in ["Lana", "Huevo", "Leche", "Trufa"]:
-                continue  # These are farm products, can only be sold, not bought
+                continue
 
             f = ttk.Frame(buy_frame, style="Card.TFrame", padding=5)
             f.pack(fill="x", pady=3)
@@ -1040,11 +1192,10 @@ class GameGUI:
             btn = ttk.Button(f, text="Comprar 1", style="Success.TButton", command=lambda n=item, p=prices["buy"]: self.buy_item(n, p))
             btn.pack(side="right")
 
-        # Sell panel (from Player's active Inventory)
         sell_frame = ttk.Frame(self.tab_market, padding=10, style="Card.TFrame")
         sell_frame.pack(side="right", fill="both", expand=True, padx=5, pady=5)
 
-        ttk.Label(sell_frame, text="TU ALMACÉN / INVENTARIO", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.gold_color).pack(anchor="w", pady=5)
+        ttk.Label(sell_frame, text="TU ALMACÉN / INVENTARIO", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.accent_color).pack(anchor="w", pady=5)
 
         self.inventory_list_frame = ttk.Frame(sell_frame, style="Card.TFrame")
         self.inventory_list_frame.pack(fill="both", expand=True, pady=5)
@@ -1101,7 +1252,6 @@ class GameGUI:
                                       command=lambda n=item, pr=prices["sell"]: self.sell_item(n, pr))
                 sell_btn.pack(side="right")
 
-    # Professions & Jobs Tab Implementation
     def setup_jobs_tab(self):
         left_jobs = ttk.Frame(self.tab_jobs, padding=10, style="Card.TFrame", width=340)
         left_jobs.pack(side="left", fill="both", padx=5, pady=5)
@@ -1112,23 +1262,19 @@ class GameGUI:
         self.jobs_list_frame = ttk.Frame(left_jobs, style="Card.TFrame")
         self.jobs_list_frame.pack(fill="both", expand=True, pady=10)
 
-        # Right column for active job activities
         self.right_jobs = ttk.Frame(self.tab_jobs, padding=10, style="Card.TFrame")
         self.right_jobs.pack(side="right", fill="both", expand=True, padx=5, pady=5)
 
-        ttk.Label(self.right_jobs, text="GREMIO DE TRABAJO", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.gold_color).pack(anchor="w", pady=5)
+        ttk.Label(self.right_jobs, text="GREMIO DE TRABAJO", font=(FONT_FAMILY, 12, "bold"), background=self.card_color, foreground=self.accent_color).pack(anchor="w", pady=5)
 
-        # Active Job actions
         ttk.Label(self.right_jobs, text="¡Realiza tareas del gremio para recolectar recursos y subir de nivel!", font=(FONT_FAMILY, 9, "italic"), background=self.card_color, foreground=self.secondary_text).pack(anchor="w", pady=5)
 
-        # Mine stone action
         mine_frame = ttk.Frame(self.right_jobs, style="Card.TFrame", padding=8, relief="solid", borderwidth=1)
         mine_frame.pack(fill="x", pady=5)
         ttk.Label(mine_frame, text="Picar en la Cantera de Piedra", font=(FONT_FAMILY, 10, "bold"), background=self.card_color).pack(anchor="w")
         ttk.Label(mine_frame, text="Consume 10 Maná. Obtienes Piedra y XP de Minero.", font=(FONT_FAMILY, 8), foreground=self.secondary_text, background=self.card_color).pack(anchor="w")
         ttk.Button(mine_frame, text="Trabajar como Minero", command=self.work_miner).pack(anchor="e", pady=2)
 
-        # Alchemist brew action
         alch_frame = ttk.Frame(self.right_jobs, style="Card.TFrame", padding=8, relief="solid", borderwidth=1)
         alch_frame.pack(fill="x", pady=5)
         ttk.Label(alch_frame, text="Destilar Hierbas en el Caldero", font=(FONT_FAMILY, 10, "bold"), background=self.card_color).pack(anchor="w")
@@ -1163,8 +1309,6 @@ class GameGUI:
             return
 
         p.inventory["Hierbas"] -= 3
-
-        # Alchemy outcome
         potion_type = random.choice(["Poción de Vida", "Poción de Maná"])
         p.inventory[potion_type] = p.inventory.get(potion_type, 0) + 1
 
@@ -1192,20 +1336,14 @@ class GameGUI:
 
             ttk.Label(f, text=f"{job_name} (Nivel {info['level']})", font=(FONT_FAMILY, 10, "bold"), background=self.card_color).pack(anchor="w")
 
-            # Progress bar for Job XP
             pct = (info["xp"] / info["xp_needed"]) * 100
             pb = ttk.Progressbar(f, length=200, value=pct, mode="determinate")
             pb.pack(anchor="w", pady=2)
 
             ttk.Label(f, text=f"XP: {info['xp']}/{info['xp_needed']}", font=(FONT_FAMILY, 8), foreground=self.secondary_text, background=self.card_color).pack(anchor="w")
 
-
-    # Complete Animal Breeding Tab inside building tab / Corral view
     def refresh_animals_list(self):
-        # We also need a visual animal list panel on the Civilization tab so users can feed/grow/breed them
-        # Let's create an animal lists frame inside Civilization tab
         if not hasattr(self, "animals_section"):
-            # Put it in a nice pop-up or at the bottom left menu
             self.animals_section = ttk.Frame(self.tab_civilization, padding=10, style="Card.TFrame", height=200, width=240)
             self.animals_section.pack(side="left", fill="both", padx=5, pady=5)
             self.animals_section.pack_propagate(False)
@@ -1225,24 +1363,20 @@ class GameGUI:
             f = ttk.Frame(self.animals_scroll_frame, style="Card.TFrame", padding=3, relief="solid", borderwidth=1)
             f.pack(fill="x", pady=2, width=210)
 
-            # Status colors
             hunger_status = "Hambre" if ani.hunger > 60 else "Saciado"
             lbl = ttk.Label(f, text=f"{ani.species} ({hunger_status})", font=(FONT_FAMILY, 9, "bold"), background=self.card_color)
             lbl.pack(anchor="w")
 
-            # Progress of growth
             growth_lbl = ttk.Label(f, text=f"Crecimiento: {ani.growth}%", font=(FONT_FAMILY, 8), foreground=self.secondary_text, background=self.card_color)
             growth_lbl.pack(anchor="w")
 
             btn_f = ttk.Frame(f, style="Card.TFrame")
             btn_f.pack(fill="x", pady=2)
 
-            # Feed animal
             feed_btn = ttk.Button(btn_f, text="Alimentar 🌾", width=10,
                                   command=lambda a=ani: self.feed_animal(a))
             feed_btn.pack(side="left", padx=2)
 
-            # Collect product
             collect_btn = ttk.Button(btn_f, text="Recolectar", width=10, style="Success.TButton",
                                      command=lambda a=ani: self.collect_animal_product(a))
             collect_btn.pack(side="right", padx=2)
@@ -1272,11 +1406,10 @@ class GameGUI:
     def collect_animal_product(self, ani):
         p = self.engine.player
         ani.product_ready = False
-        ani.growth = 0  # reset growth cycle
+        ani.growth = 0
 
         p.inventory[ani.product] = p.inventory.get(ani.product, 0) + 1
 
-        # Granjero XP
         leveled_up = p.gain_job_xp("Granjero", 20)
         self.engine.log(f"Recolectaste 1x {ani.product} de la {ani.species}. Granjero +20 XP.")
         if leveled_up:
