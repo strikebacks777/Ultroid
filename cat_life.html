@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vida de Gato</title>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            overscroll-behavior-y: contain;
+        }
+
+        .progress-bar {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .btn-pop:active {
+            animation: pop 0.2s;
+        }
+
+        /* Ocultar barra de scroll para que parezca app nativa */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        /* Animación notificaciones */
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -20px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            85% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -20px); }
+        }
+        .notify-anim {
+            animation: fadeInOut 3s forwards;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        const MAX_STAT = 100;
+
+        function App() {
+            const [stats, setStats] = useState({
+                energia: 100,
+                hambre: 100,
+                diversion: 100,
+                dinero: 50,
+                nivel: 1,
+                xp: 0
+            });
+
+            const [location, setLocation] = useState('casa');
+            const [message, setMessage] = useState(null);
+            const [msgId, setMsgId] = useState(0);
+
+            // Timer: disminuye stats lentamente
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    setStats(prev => {
+                        let newEnergia = Math.max(0, prev.energia - 1);
+                        let newHambre = Math.max(0, prev.hambre - 2);
+                        let newDiversion = Math.max(0, prev.diversion - 1);
+
+                        return {
+                            ...prev,
+                            energia: newEnergia,
+                            hambre: newHambre,
+                            diversion: newDiversion
+                        };
+                    });
+                }, 10000); // Cada 10 seg
+                return () => clearInterval(timer);
+            }, []);
+
+            const showMessage = useCallback((msg) => {
+                setMessage(msg);
+                setMsgId(prev => prev + 1);
+            }, []);
+
+            const action = (cost, reward, msgSuccess, msgFail) => {
+                let canDo = true;
+                for (let key in cost) {
+                    if (stats[key] < cost[key]) {
+                        canDo = false;
+                        break;
+                    }
+                }
+
+                if (canDo) {
+                    let newStats = { ...stats };
+                    for (let key in cost) {
+                        newStats[key] = Math.max(0, newStats[key] - cost[key]);
+                    }
+                    for (let key in reward) {
+                        if (key === 'xp') {
+                            newStats.xp += reward.xp;
+                            const nextLevelXp = newStats.nivel * 100;
+                            if (newStats.xp >= nextLevelXp) {
+                                newStats.xp -= nextLevelXp;
+                                newStats.nivel += 1;
+                                // Bonos por nivel
+                                newStats.energia = MAX_STAT;
+                                newStats.hambre = MAX_STAT;
+                                newStats.diversion = MAX_STAT;
+                                setTimeout(() => showMessage(`¡Subiste al nivel ${newStats.nivel}! Recuperaste toda tu energía.`), 3000);
+                            }
+                        } else if (key === 'dinero') {
+                            newStats.dinero += reward.dinero;
+                        } else {
+                            newStats[key] = Math.min(MAX_STAT, newStats[key] + reward[key]);
+                        }
+                    }
+                    setStats(newStats);
+                    showMessage(msgSuccess);
+                } else {
+                    showMessage(msgFail || "No tienes suficientes recursos.");
+                }
+            };
+
+            const Casa = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-home text-blue-500"></i> Mi Casa</h2>
+                    <p className="text-center text-sm text-gray-500 mb-2">Descansa y recarga tus energías.</p>
+
+                    <button className="bg-blue-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({}, {energia: 40}, 'Dormiste profundamente. +Energía', '')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-bed text-2xl"></i><span className="font-bold text-lg">Dormir</span></div>
+                        <span className="text-xs bg-blue-600 px-2 py-1 rounded-full">Gratis</span>
+                    </button>
+
+                    <button className="bg-orange-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({dinero: 15}, {hambre: 50}, 'Comiste un delicioso paté. +Hambre', 'No tienes dinero para comida.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-fish text-2xl"></i><span className="font-bold text-lg">Comer</span></div>
+                        <span className="text-xs bg-orange-600 px-2 py-1 rounded-full">$15</span>
+                    </button>
+
+                    <button className="bg-pink-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({energia: 15}, {diversion: 40}, 'Jugaste con tu ratón de juguete. +Diversión', 'Estás muy cansado para jugar.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-gamepad text-2xl"></i><span className="font-bold text-lg">Jugar</span></div>
+                        <span className="text-xs bg-pink-600 px-2 py-1 rounded-full">-15 <i className="fas fa-bolt"></i></span>
+                    </button>
+                </div>
+            );
+
+            const Cafeteria = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-mug-hot text-amber-700"></i> Neko Café</h2>
+                    <p className="text-center text-sm text-gray-500 mb-2">Relájate y gana algo de dinero.</p>
+
+                    <button className="bg-amber-600 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({dinero: 20}, {energia: 60, diversion: 10}, 'Tomaste leche especial. +Energía', 'No te alcanza el dinero.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-coffee text-2xl"></i><span className="font-bold text-lg">Leche Especial</span></div>
+                        <span className="text-xs bg-amber-700 px-2 py-1 rounded-full">$20</span>
+                    </button>
+
+                    <button className="bg-emerald-600 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({energia: 30, hambre: 20}, {dinero: 40, xp: 10}, 'Trabajaste ronroneando a clientes. +Dinero', 'Estás muy cansado o hambriento.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-briefcase text-2xl"></i><span className="font-bold text-lg">Ronronear (Trabajo)</span></div>
+                        <span className="text-xs bg-emerald-700 px-2 py-1 rounded-full">Gana $40</span>
+                    </button>
+                </div>
+            );
+
+            const Gremio = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fa-solid fa-khanda text-purple-600"></i> Gremio de Gatos</h2>
+                    <p className="text-center text-sm text-gray-500 mb-2">Aventuras y misiones peligrosas.</p>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-yellow-400">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">Cazar al Ratón</h3>
+                            <span className="text-xs font-bold text-yellow-600 bg-yellow-100 px-2 py-1 rounded">Fácil</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 20 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 15</p>
+                        <button className="w-full bg-yellow-500 text-white py-2 rounded-xl btn-pop font-bold" onClick={() => action({energia: 20, hambre: 15}, {dinero: 30, xp: 40}, '¡Atrapaste al ratón! +$30 +40XP', 'Te falta energía o hambre.')}>Emprender Misión</button>
+                    </div>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-red-500">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">Pelea Callejera</h3>
+                            <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded">Media</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 40 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 30</p>
+                        <button className="w-full bg-red-500 text-white py-2 rounded-xl btn-pop font-bold" onClick={() => action({energia: 40, hambre: 30}, {dinero: 80, xp: 90}, '¡Ganaste la pelea territorial! +$80 +90XP', 'No estás en condiciones de pelear.')}>Emprender Misión</button>
+                    </div>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-purple-600">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">Robar el Pescado</h3>
+                            <span className="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-1 rounded">Difícil</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 60 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 40</p>
+                        <button className="w-full bg-purple-600 text-white py-2 rounded-xl btn-pop font-bold" onClick={() => action({energia: 60, hambre: 40}, {dinero: 150, xp: 200}, '¡Robaste el gran pescado! +$150 +200XP', 'Es muy peligroso en tu estado actual.')}>Emprender Misión</button>
+                    </div>
+                </div>
+            );
+
+            const StatBar = ({ icon, label, value, color }) => (
+                <div className="flex items-center space-x-2 mb-2">
+                    <i className={`fas ${icon} w-5 text-center text-gray-600`}></i>
+                    <div className="flex-1 bg-gray-200 h-3 rounded-full overflow-hidden shadow-inner">
+                        <div className={`h-full ${color} progress-bar`} style={{width: `${value}%`}}></div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="h-screen w-full flex flex-col bg-gray-100 max-w-md mx-auto shadow-2xl overflow-hidden relative border-x border-gray-300">
+
+                    {/* Panel Superior de Stats */}
+                    <div className="bg-white p-4 shadow-sm z-10 rounded-b-3xl">
+                        <div className="flex justify-between items-center mb-3">
+                            <div className="flex items-center space-x-2">
+                                <div className="bg-orange-100 p-2 rounded-full"><i className="fas fa-cat text-orange-500 text-xl"></i></div>
+                                <div>
+                                    <div className="text-sm font-bold text-gray-800 leading-tight">Michi</div>
+                                    <div className="text-xs text-gray-500">Lvl {stats.nivel}</div>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-end">
+                                <div className="text-lg font-bold text-green-600"><i className="fas fa-coins"></i> ${stats.dinero}</div>
+                                <div className="text-[10px] text-gray-400 font-bold tracking-wide">XP {stats.xp} / {stats.nivel * 100}</div>
+                            </div>
+                        </div>
+
+                        <StatBar icon="fa-bolt" label="Energía" value={stats.energia} color="bg-yellow-400" />
+                        <StatBar icon="fa-drumstick-bite" label="Hambre" value={stats.hambre} color="bg-red-400" />
+                        <StatBar icon="fa-smile" label="Diversión" value={stats.diversion} color="bg-pink-400" />
+
+                        {/* Barra de progreso de XP */}
+                        <div className="w-full bg-gray-100 h-1 mt-1 rounded-full overflow-hidden">
+                            <div className="bg-blue-400 h-full progress-bar" style={{width: `${(stats.xp / (stats.nivel * 100)) * 100}%`}}></div>
+                        </div>
+                    </div>
+
+                    {/* Notificaciones flotantes */}
+                    {message && (
+                        <div key={msgId} className="absolute top-48 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-5 py-3 rounded-2xl text-sm w-10/12 text-center shadow-2xl z-50 notify-anim font-medium pointer-events-none border border-gray-700">
+                            {message}
+                        </div>
+                    )}
+
+                    {/* Área Principal con Scroll */}
+                    <div className="flex-1 overflow-y-auto">
+                        {location === 'casa' && <Casa />}
+                        {location === 'cafeteria' && <Cafeteria />}
+                        {location === 'gremio' && <Gremio />}
+                    </div>
+
+                    {/* Barra de Navegación Inferior */}
+                    <div className="absolute bottom-0 w-full bg-white flex justify-around p-2 pt-3 pb-5 rounded-t-3xl shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.1)] border-t border-gray-100 z-20">
+                        <button className={`flex flex-col items-center justify-center p-2 rounded-xl transition w-1/3 ${location === 'casa' ? 'text-blue-500 scale-110' : 'text-gray-400 hover:text-gray-600'}`} onClick={() => setLocation('casa')}>
+                            <i className="fas fa-home text-2xl mb-1 drop-shadow-sm"></i>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">Casa</span>
+                        </button>
+                        <button className={`flex flex-col items-center justify-center p-2 rounded-xl transition w-1/3 ${location === 'cafeteria' ? 'text-amber-600 scale-110' : 'text-gray-400 hover:text-gray-600'}`} onClick={() => setLocation('cafeteria')}>
+                            <i className="fas fa-coffee text-2xl mb-1 drop-shadow-sm"></i>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">Cafetería</span>
+                        </button>
+                        <button className={`flex flex-col items-center justify-center p-2 rounded-xl transition w-1/3 ${location === 'gremio' ? 'text-purple-600 scale-110' : 'text-gray-400 hover:text-gray-600'}`} onClick={() => setLocation('gremio')}>
+                            <i className="fa-solid fa-khanda text-2xl mb-1 drop-shadow-sm"></i>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">Gremio</span>
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
