@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vida de Gato: Modo Historia</title>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            overscroll-behavior-y: contain;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .progress-bar {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .btn-pop:active {
+            animation: pop 0.2s;
+        }
+
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -20px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            85% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -20px); }
+        }
+        .notify-anim {
+            animation: fadeInOut 3s forwards;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0px); }
+        }
+        .avatar-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* Modal Background */
+        .modal-bg {
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        const MAX_STAT = 100;
+
+        // Base Data
+        const STORY_CHAPTERS = [
+            { level: 1, title: "El Despertar", text: "Eres un gato callejero. Tu sueño es entrar al legendario Castillo de Atún. Pero primero, debes sobrevivir." },
+            { level: 3, title: "El Reclutamiento", text: "El Gremio ha notado tus habilidades. Te han aceptado como novato. El camino al castillo empieza aquí." },
+            { level: 5, title: "La Leyenda del Rey Gato", text: "Has escuchado historias de que el Castillo de Atún está gobernado por el Rey Gato, un felino con armadura dorada." },
+            { level: 8, title: "Invitación Real", text: "Tu destreza en el gremio ha impresionado a la guardia. Tienes permiso para entrar al Castillo." },
+            { level: 10, title: "El Trono de Atún", text: "¡Has llegado! Ahora formas parte de la élite del Castillo. Eres una leyenda felina." }
+        ];
+
+        const WARDROBE_ITEMS = [
+            { id: 'none', name: 'Desnudo', type: 'hat', icon: '🐾', cost: 0 },
+            { id: 'collar_red', name: 'Collar Rojo', type: 'hat', icon: '🔴', cost: 50 },
+            { id: 'sombrero', name: 'Sombrero Paja', type: 'hat', icon: '👒', cost: 150 },
+            { id: 'corona', name: 'Corona Real', type: 'hat', icon: '👑', cost: 500, reqLevel: 8 },
+            { id: 'armadura', name: 'Armadura', type: 'body', icon: '🛡️', cost: 1000, reqLevel: 10 },
+            { id: 'capa', name: 'Capa Héroe', type: 'body', icon: '🦸', cost: 300 }
+        ];
+
+        function App() {
+            // Stats State
+            const [stats, setStats] = useState({
+                energia: 100, hambre: 100, diversion: 100, dinero: 50, nivel: 1, xp: 0
+            });
+
+            // Game State
+            const [location, setLocation] = useState('casa');
+            const [message, setMessage] = useState(null);
+            const [msgId, setMsgId] = useState(0);
+
+            // Wardrobe State
+            const [equipped, setEquipped] = useState({ hat: 'none', body: 'none' });
+            const [inventory, setInventory] = useState(['none']);
+
+            // Minigame State
+            const [minigame, setMinigame] = useState(null); // { active: bool, target: num, clicks: num, timeLeft: num, reward: obj, cost: obj }
+
+            // Story State
+            const [storyModal, setStoryModal] = useState(null);
+
+            // Init Check for Story
+            useEffect(() => {
+                checkStory(stats.nivel);
+            }, [stats.nivel]);
+
+            const checkStory = (level) => {
+                const chapter = STORY_CHAPTERS.find(ch => ch.level === level);
+                if (chapter) {
+                    setStoryModal(chapter);
+                }
+            };
+
+            // Timer: disminuye stats lentamente
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    setStats(prev => {
+                        let newEnergia = Math.max(0, prev.energia - 1);
+                        let newHambre = Math.max(0, prev.hambre - 2);
+                        let newDiversion = Math.max(0, prev.diversion - 1);
+                        return { ...prev, energia: newEnergia, hambre: newHambre, diversion: newDiversion };
+                    });
+                }, 10000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // Minigame Timer
+            useEffect(() => {
+                if (minigame && minigame.active && minigame.timeLeft > 0) {
+                    const timer = setTimeout(() => {
+                        setMinigame(prev => ({ ...prev, timeLeft: prev.timeLeft - 1 }));
+                    }, 1000);
+                    return () => clearTimeout(timer);
+                } else if (minigame && minigame.active && minigame.timeLeft === 0) {
+                    // Time over, lost
+                    showMessage("¡Se acabó el tiempo! Misión fallida.", "error");
+                    setMinigame(null);
+                }
+            }, [minigame]);
+
+            const showMessage = useCallback((msg, type="success") => {
+                setMessage({ text: msg, type });
+                setMsgId(prev => prev + 1);
+            }, []);
+
+            const canDoAction = (cost) => {
+                for (let key in cost) {
+                    if (stats[key] < cost[key]) return false;
+                }
+                return true;
+            };
+
+            const consumeCost = (cost) => {
+                let newStats = { ...stats };
+                for (let key in cost) {
+                    newStats[key] = Math.max(0, newStats[key] - cost[key]);
+                }
+                setStats(newStats);
+            };
+
+            const applyReward = (reward) => {
+                let newStats = { ...stats };
+                for (let key in reward) {
+                    if (key === 'xp') {
+                        newStats.xp += reward.xp;
+                        const nextLevelXp = newStats.nivel * 100;
+                        if (newStats.xp >= nextLevelXp) {
+                            newStats.xp -= nextLevelXp;
+                            newStats.nivel += 1;
+                            newStats.energia = MAX_STAT;
+                            newStats.hambre = MAX_STAT;
+                            newStats.diversion = MAX_STAT;
+                            setTimeout(() => showMessage(`¡Subiste al nivel ${newStats.nivel}! Recuperaste tus stats.`), 3500);
+                        }
+                    } else if (key === 'dinero') {
+                        newStats.dinero += reward.dinero;
+                    } else {
+                        newStats[key] = Math.min(MAX_STAT, newStats[key] + reward[key]);
+                    }
+                }
+                setStats(newStats);
+            };
+
+            const action = (cost, reward, msgSuccess, msgFail) => {
+                if (canDoAction(cost)) {
+                    let newStats = { ...stats };
+                    for (let key in cost) { newStats[key] = Math.max(0, newStats[key] - cost[key]); }
+                    for (let key in reward) {
+                        if (key === 'xp') {
+                            newStats.xp += reward.xp;
+                            const nextLevelXp = newStats.nivel * 100;
+                            if (newStats.xp >= nextLevelXp) {
+                                newStats.xp -= nextLevelXp;
+                                newStats.nivel += 1;
+                                newStats.energia = MAX_STAT;
+                                newStats.hambre = MAX_STAT;
+                                newStats.diversion = MAX_STAT;
+                                setTimeout(() => showMessage(`¡Subiste al nivel ${newStats.nivel}! Recuperaste tus stats.`), 3500);
+                            }
+                        } else if (key === 'dinero') {
+                            newStats.dinero += reward.dinero;
+                        } else {
+                            newStats[key] = Math.min(MAX_STAT, newStats[key] + reward[key]);
+                        }
+                    }
+                    setStats(newStats);
+                    showMessage(msgSuccess);
+                } else {
+                    showMessage(msgFail || "No tienes suficientes recursos.", "error");
+                }
+            };
+
+            // MINIGAME LOGIC
+            const startMission = (missionName, cost, reward, clicksNeeded, timeLimit) => {
+                if (canDoAction(cost)) {
+                    consumeCost(cost);
+                    setMinigame({
+                        active: true,
+                        name: missionName,
+                        target: clicksNeeded,
+                        clicks: 0,
+                        timeLeft: timeLimit,
+                        reward: reward
+                    });
+                } else {
+                    showMessage("Estás muy débil o hambriento para esta misión.", "error");
+                }
+            };
+
+            const handleMinigameClick = () => {
+                if (!minigame || !minigame.active) return;
+
+                const newClicks = minigame.clicks + 1;
+                if (newClicks >= minigame.target) {
+                    // Won
+                    applyReward(minigame.reward);
+                    showMessage(`¡Éxito en ${minigame.name}! +$${minigame.reward.dinero} +${minigame.reward.xp}XP`);
+                    setMinigame(null);
+                } else {
+                    setMinigame(prev => ({ ...prev, clicks: newClicks }));
+                }
+            };
+
+            // WARDROBE LOGIC
+            const buyItem = (item) => {
+                if (stats.dinero >= item.cost) {
+                    if (item.reqLevel && stats.nivel < item.reqLevel) {
+                        showMessage(`Requiere nivel ${item.reqLevel}`, "error");
+                        return;
+                    }
+                    let newStats = { ...stats };
+                    newStats.dinero -= item.cost;
+                    setStats(newStats);
+                    setInventory([...inventory, item.id]);
+                    showMessage(`Compraste: ${item.name}`);
+                } else {
+                    showMessage("No tienes suficiente dinero.", "error");
+                }
+            };
+
+            const equipItem = (item) => {
+                setEquipped(prev => ({ ...prev, [item.type]: item.id }));
+                showMessage(`Equipaste: ${item.name}`);
+            };
+
+            // RENDER COMPONENTS
+
+            const CatAvatar = ({ size = "text-5xl" }) => {
+                const getIcon = (id) => {
+                    if (id === 'none') return null;
+                    const item = WARDROBE_ITEMS.find(i => i.id === id);
+                    return item ? item.icon : null;
+                };
+
+                return (
+                    <div className="relative inline-block avatar-float">
+                        <div className={`text-orange-500 ${size}`}><i className="fas fa-cat"></i></div>
+                        {getIcon(equipped.hat) && <div className="absolute -top-3 -right-2 text-2xl">{getIcon(equipped.hat)}</div>}
+                        {getIcon(equipped.body) && <div className="absolute top-4 left-0 text-xl">{getIcon(equipped.body)}</div>}
+                    </div>
+                );
+            };
+
+            const Casa = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24 animate-[fadeIn_0.3s]">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-home text-blue-500"></i> Mi Casa</h2>
+                    <div className="flex justify-center my-4">
+                        <div className="bg-orange-100 p-6 rounded-full shadow-inner border-4 border-white">
+                            <CatAvatar size="text-7xl" />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3">
+                        <button className="bg-blue-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({}, {energia: 40}, 'Dormiste profundamente. +Energía', '')}>
+                            <div className="flex items-center space-x-3"><i className="fas fa-bed text-2xl w-6"></i><span className="font-bold text-lg">Dormir</span></div>
+                            <span className="text-xs bg-blue-600 px-2 py-1 rounded-full">Gratis</span>
+                        </button>
+
+                        <button className="bg-orange-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({dinero: 15}, {hambre: 50}, 'Comiste un delicioso paté. +Hambre', 'No tienes dinero para comida.')}>
+                            <div className="flex items-center space-x-3"><i className="fas fa-fish text-2xl w-6"></i><span className="font-bold text-lg">Comer</span></div>
+                            <span className="text-xs bg-orange-600 px-2 py-1 rounded-full">$15</span>
+                        </button>
+
+                        <button className="bg-pink-500 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({energia: 15}, {diversion: 40}, 'Jugaste con tu ratón. +Diversión', 'Estás muy cansado.')}>
+                            <div className="flex items-center space-x-3"><i className="fas fa-gamepad text-2xl w-6"></i><span className="font-bold text-lg">Jugar</span></div>
+                            <span className="text-xs bg-pink-600 px-2 py-1 rounded-full">-15 <i className="fas fa-bolt"></i></span>
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const Cafeteria = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-mug-hot text-amber-700"></i> Neko Café</h2>
+                    <div className="h-32 bg-amber-100 rounded-2xl flex items-center justify-center mb-2 shadow-inner overflow-hidden relative">
+                        <i className="fas fa-store text-amber-200 text-8xl absolute -right-4 -bottom-4"></i>
+                        <CatAvatar size="text-6xl" />
+                    </div>
+
+                    <button className="bg-amber-600 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({dinero: 20}, {energia: 60, diversion: 10}, 'Tomaste leche especial.', 'No te alcanza.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-coffee text-2xl"></i><span className="font-bold text-lg">Leche Especial</span></div>
+                        <span className="text-xs bg-amber-700 px-2 py-1 rounded-full">$20</span>
+                    </button>
+
+                    <button className="bg-emerald-600 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between" onClick={() => action({energia: 30, hambre: 20}, {dinero: 40, xp: 10}, 'Trabajaste ronroneando. +Dinero', 'Estás muy cansado/hambriento.')}>
+                        <div className="flex items-center space-x-3"><i className="fas fa-briefcase text-2xl"></i><span className="font-bold text-lg">Trabajar (Ronronear)</span></div>
+                        <span className="text-xs bg-emerald-700 px-2 py-1 rounded-full">Gana $40</span>
+                    </button>
+                </div>
+            );
+
+            const Gremio = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fa-solid fa-khanda text-purple-600"></i> Gremio</h2>
+                    <p className="text-center text-sm text-gray-500 mb-2">Misiones interactivas. ¡Toca rápido para ganar!</p>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-yellow-400">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">Cazar al Ratón</h3>
+                            <span className="text-xs font-bold text-yellow-600 bg-yellow-100 px-2 py-1 rounded">Fácil (15 Toques)</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 20 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 15</p>
+                        <button className="w-full bg-yellow-500 text-white py-2 rounded-xl btn-pop font-bold"
+                            onClick={() => startMission('Cazar al Ratón', {energia: 20, hambre: 15}, {dinero: 40, xp: 50}, 15, 10)}>
+                            Iniciar Misión
+                        </button>
+                    </div>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-red-500">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">Pelea Callejera</h3>
+                            <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded">Media (30 Toques)</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 40 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 30</p>
+                        <button className="w-full bg-red-500 text-white py-2 rounded-xl btn-pop font-bold"
+                            onClick={() => startMission('Pelea Callejera', {energia: 40, hambre: 30}, {dinero: 100, xp: 120}, 30, 10)}>
+                            Iniciar Misión
+                        </button>
+                    </div>
+
+                    <div className="bg-white p-4 rounded-2xl shadow-md border-l-4 border-purple-600">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-lg text-gray-800">El Gran Perro</h3>
+                            <span className="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-1 rounded">Difícil (50 Toques)</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3"><i className="fas fa-bolt text-yellow-500"></i> 60 &nbsp; <i className="fas fa-drumstick-bite text-red-500"></i> 40</p>
+                        <button className="w-full bg-purple-600 text-white py-2 rounded-xl btn-pop font-bold"
+                            onClick={() => startMission('El Gran Perro', {energia: 60, hambre: 40}, {dinero: 200, xp: 300}, 50, 12)}>
+                            Iniciar Misión
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const Castillo = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-chess-rook text-indigo-700"></i> Castillo de Atún</h2>
+
+                    {stats.nivel < 8 ? (
+                        <div className="bg-gray-200 p-8 rounded-2xl text-center shadow-inner mt-10 border border-gray-300">
+                            <i className="fas fa-lock text-5xl text-gray-400 mb-4"></i>
+                            <h3 className="font-bold text-gray-600 text-xl">Acceso Denegado</h3>
+                            <p className="text-gray-500 text-sm mt-2">Los guardias te impiden el paso. Requiere Nivel 8.</p>
+                        </div>
+                    ) : (
+                        <div className="animate-[fadeIn_0.5s]">
+                            <div className="h-40 bg-indigo-900 rounded-2xl flex flex-col items-center justify-center mb-4 shadow-xl overflow-hidden relative border-4 border-yellow-500">
+                                <i className="fas fa-crown text-yellow-500 text-5xl mb-2 z-10"></i>
+                                <span className="text-white font-bold z-10">Sala del Trono</span>
+                                <i className="fas fa-chess-rook text-indigo-800 opacity-50 text-8xl absolute -left-4 -bottom-4"></i>
+                                <div className="absolute bottom-2 right-4"><CatAvatar size="text-4xl" /></div>
+                            </div>
+
+                            <p className="text-center text-sm text-gray-600 mb-4 bg-white p-3 rounded-lg shadow-sm border border-indigo-100">
+                                Eres de la élite. Aquí ganas tesoros masivos.
+                            </p>
+
+                            <button className="bg-indigo-600 text-white p-4 rounded-2xl shadow-lg btn-pop flex items-center justify-between mb-4 w-full"
+                                onClick={() => action({energia: 80, hambre: 80}, {dinero: 500, xp: 1000}, '¡Robaste el Tesoro Real!', 'Estás muy débil.')}>
+                                <div className="flex items-center space-x-3"><i className="fas fa-gem text-2xl text-cyan-300"></i><span className="font-bold text-lg">Asalto Real</span></div>
+                                <span className="text-xs bg-indigo-700 px-2 py-1 rounded-full">Requiere 80 <i className="fas fa-bolt"></i></span>
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+
+            const Armario = () => (
+                <div className="flex flex-col space-y-4 p-4 pb-24">
+                    <h2 className="text-2xl font-bold text-gray-800 text-center"><i className="fas fa-tshirt text-teal-600"></i> Armario</h2>
+
+                    <div className="flex justify-center mb-2">
+                        <div className="bg-teal-50 p-4 rounded-xl shadow-inner border border-teal-100">
+                            <CatAvatar size="text-6xl" />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        {WARDROBE_ITEMS.map(item => {
+                            const hasItem = inventory.includes(item.id);
+                            const isEquipped = equipped[item.type] === item.id;
+                            const isLocked = item.reqLevel && stats.nivel < item.reqLevel;
+
+                            return (
+                                <div key={item.id} className={`p-3 rounded-xl shadow-md border-b-4 flex flex-col items-center text-center ${isEquipped ? 'bg-teal-50 border-teal-500' : 'bg-white border-gray-200'} ${isLocked ? 'opacity-60' : ''}`}>
+                                    <div className="text-3xl mb-1">{item.icon}</div>
+                                    <h4 className="font-bold text-gray-800 text-sm">{item.name}</h4>
+
+                                    {hasItem ? (
+                                        <button
+                                            className={`mt-2 w-full py-1 rounded-lg text-xs font-bold ${isEquipped ? 'bg-teal-500 text-white' : 'bg-gray-200 text-gray-700'}`}
+                                            onClick={() => equipItem(item)}>
+                                            {isEquipped ? 'Equipado' : 'Equipar'}
+                                        </button>
+                                    ) : (
+                                        <div className="w-full">
+                                            <p className="text-[10px] text-gray-500 mt-1 h-3">{isLocked ? `Req. Lvl ${item.reqLevel}` : ''}</p>
+                                            <button
+                                                className="mt-1 w-full py-1 rounded-lg text-xs font-bold bg-green-500 text-white flex justify-center items-center space-x-1"
+                                                onClick={() => buyItem(item)}
+                                                disabled={isLocked}>
+                                                <span>${item.cost}</span>
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+
+
+            const StatBar = ({ icon, label, value, color }) => (
+                <div className="flex items-center space-x-2 mb-1.5">
+                    <i className={`fas ${icon} w-5 text-center text-gray-600 text-sm`}></i>
+                    <div className="flex-1 bg-gray-200 h-2.5 rounded-full overflow-hidden shadow-inner">
+                        <div className={`h-full ${color} progress-bar`} style={{width: `${value}%`}}></div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="h-screen w-full flex flex-col bg-gray-100 max-w-md mx-auto shadow-2xl overflow-hidden relative border-x border-gray-300">
+
+                    {/* Story Modal */}
+                    {storyModal && (
+                        <div className="absolute inset-0 z-[100] modal-bg flex items-center justify-center p-6">
+                            <div className="bg-white w-full rounded-3xl p-6 shadow-2xl transform scale-100 animate-[pop_0.3s]">
+                                <div className="text-center mb-4">
+                                    <i className="fas fa-book-open text-4xl text-amber-500 mb-2"></i>
+                                    <h2 className="text-2xl font-bold text-gray-800">{storyModal.title}</h2>
+                                    <div className="text-xs text-amber-600 font-bold uppercase tracking-widest mt-1">Capítulo Nivel {storyModal.level}</div>
+                                </div>
+                                <p className="text-gray-600 text-center mb-6 leading-relaxed">
+                                    {storyModal.text}
+                                </p>
+                                <button className="w-full bg-amber-500 text-white font-bold py-3 rounded-xl shadow-md btn-pop"
+                                    onClick={() => setStoryModal(null)}>
+                                    Continuar
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Minigame Modal */}
+                    {minigame && minigame.active && (
+                        <div className="absolute inset-0 z-[90] modal-bg flex items-center justify-center p-4">
+                            <div className="bg-white w-full h-[60vh] rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center relative overflow-hidden">
+
+                                <div className="absolute top-4 right-4 bg-red-100 text-red-600 px-3 py-1 rounded-full font-bold shadow-sm">
+                                    <i className="far fa-clock"></i> {minigame.timeLeft}s
+                                </div>
+
+                                <h2 className="text-2xl font-bold text-gray-800 mb-2">{minigame.name}</h2>
+                                <p className="text-gray-500 mb-6 text-center">¡Toca rápidamente el botón!</p>
+
+                                <div className="w-full bg-gray-200 h-6 rounded-full mb-8 relative shadow-inner overflow-hidden">
+                                    <div className="bg-purple-500 h-full transition-all duration-100" style={{width: `${(minigame.clicks / minigame.target) * 100}%`}}></div>
+                                    <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-white drop-shadow-md">
+                                        {minigame.clicks} / {minigame.target}
+                                    </span>
+                                </div>
+
+                                <button className="bg-red-500 text-white w-32 h-32 rounded-full shadow-[0_10px_0_0_#991b1b] active:shadow-[0_2px_0_0_#991b1b] active:translate-y-2 transition-all flex items-center justify-center text-5xl select-none touch-manipulation"
+                                    onClick={handleMinigameClick}>
+                                    🐾
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Top Stats Panel */}
+                    <div className="bg-white p-3 shadow-sm z-10 rounded-b-3xl">
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="flex items-center space-x-2">
+                                <div className="bg-orange-100 w-10 h-10 rounded-full flex items-center justify-center border-2 border-orange-200 overflow-hidden">
+                                   <div className="scale-[0.6] -mt-1"><CatAvatar /></div>
+                                </div>
+                                <div>
+                                    <div className="text-sm font-bold text-gray-800 leading-tight">Michi</div>
+                                    <div className="text-xs font-bold text-blue-600">Lvl {stats.nivel}</div>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-end">
+                                <div className="text-base font-bold text-green-600"><i className="fas fa-coins"></i> ${stats.dinero}</div>
+                                <div className="text-[10px] text-gray-400 font-bold tracking-wide">XP {stats.xp} / {stats.nivel * 100}</div>
+                            </div>
+                        </div>
+
+                        <StatBar icon="fa-bolt" label="Energía" value={stats.energia} color="bg-yellow-400" />
+                        <StatBar icon="fa-drumstick-bite" label="Hambre" value={stats.hambre} color="bg-red-400" />
+                        <StatBar icon="fa-smile" label="Diversión" value={stats.diversion} color="bg-pink-400" />
+
+                        <div className="w-full bg-gray-100 h-1 mt-2 rounded-full overflow-hidden">
+                            <div className="bg-blue-400 h-full progress-bar" style={{width: `${(stats.xp / (stats.nivel * 100)) * 100}%`}}></div>
+                        </div>
+                    </div>
+
+                    {/* Floating Notifications */}
+                    {message && (
+                        <div key={msgId} className={`absolute top-40 left-1/2 transform -translate-x-1/2 px-5 py-3 rounded-full text-sm w-11/12 text-center shadow-2xl z-[80] notify-anim font-bold pointer-events-none flex items-center justify-center space-x-2 border ${message.type === 'error' ? 'bg-red-600 text-white border-red-800' : 'bg-gray-800 text-white border-gray-700'}`}>
+                            {message.type === 'error' ? <i className="fas fa-exclamation-circle"></i> : <i className="fas fa-check-circle text-green-400"></i>}
+                            <span>{message.text}</span>
+                        </div>
+                    )}
+
+                    {/* Main Scroll Area */}
+                    <div className="flex-1 overflow-y-auto">
+                        {location === 'casa' && <Casa />}
+                        {location === 'cafeteria' && <Cafeteria />}
+                        {location === 'gremio' && <Gremio />}
+                        {location === 'castillo' && <Castillo />}
+                        {location === 'armario' && <Armario />}
+                    </div>
+
+                    {/* Bottom Navigation */}
+                    <div className="absolute bottom-0 w-full bg-white flex justify-around p-1 pt-2 pb-4 rounded-t-3xl shadow-[0_-10px_20px_-5px_rgba(0,0,0,0.15)] border-t border-gray-100 z-20">
+                        <NavBtn icon="fa-home" label="Casa" loc="casa" active={location} set={setLocation} color="text-blue-500" />
+                        <NavBtn icon="fa-coffee" label="Café" loc="cafeteria" active={location} set={setLocation} color="text-amber-600" />
+                        <NavBtn icon="fa-khanda" label="Gremio" loc="gremio" active={location} set={setLocation} color="text-purple-600" />
+                        <NavBtn icon="fa-tshirt" label="Ropa" loc="armario" active={location} set={setLocation} color="text-teal-600" />
+                        <NavBtn icon="fa-chess-rook" label="Castillo" loc="castillo" active={location} set={setLocation} color="text-indigo-700" />
+                    </div>
+                </div>
+            );
+        }
+
+        const NavBtn = ({ icon, label, loc, active, set, color }) => {
+            const isActive = active === loc;
+            return (
+                <button
+                    className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all duration-200 flex-1 ${isActive ? `${color} scale-110 -translate-y-1` : 'text-gray-400 hover:text-gray-600'}`}
+                    onClick={() => set(loc)}>
+                    <i className={`fas ${icon} text-xl mb-1 ${isActive ? 'drop-shadow-md' : ''}`}></i>
+                    <span className="text-[9px] font-bold uppercase tracking-wider">{label}</span>
+                </button>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
